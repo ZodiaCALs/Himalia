@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/himalia-core",
+]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2021"
+authors = ["ZodiaCALs"]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/ZodiaCALs/Himalia.git"
+rust-version = "1.70"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "symbols"

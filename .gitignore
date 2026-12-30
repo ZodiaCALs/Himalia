@@ -1,0 +1,55 @@
+# Rust / Cargo
+/target/
+**/*.rs.bk
+*.pdb
+*.d
+*.rlib
+*.rmeta
+*.so
+*.dylib
+*.dll
+*.a
+*.lib
+*.exp
+
+# macOS
+.DS_Store
+*.dmg
+*.app/
+*.xcarchive/
+*.dSYM/
+DerivedData/
+
+# Windows
+Thumbs.db
+*.exe
+*.msi
+bin/
+obj/
+Output/
+
+# Linux
+*.AppImage
+*.deb
+*.rpm
+*.tar.gz
+*.tar.xz
+
+# Android / Gradle
+.gradle/
+build/
+local.properties
+*.apk
+*.aab
+.cxx/
+
+# Python / Local
+__pycache__/
+*.py[cod]
+*.db
+*.db-wal
+*.db-shm
+dist/
+.env
+.vscode/
+.idea/

@@ -1,0 +1,19 @@
+[package]
+name = "himalia-core"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Zero-external-crate portable Rust core for Himalia multi-mailbox manager"
+
+[lib]
+name = "himalia_core"
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[features]
+default = []
+native-sqlite = []
+native-tls = []
+
+[dependencies]
