@@ -1,0 +1,139 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    name: Build macOS DMG
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: |
+          VERSION="0.0.1"
+          mkdir -p dist
+          cargo build --workspace --release
+          chmod +x apps/macos/build.sh
+          VERSION="$VERSION" bash apps/macos/build.sh
+          tar -czf "dist/Himalia-${VERSION}-macOS-core.tar.gz" -C target/release libhimalia_core.dylib || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: |
+            dist/*.dmg
+            dist/*.tar.gz
+
+  build-linux:
+    name: Build Linux x86_64 Tarball & DEB
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: |
+          VERSION="0.0.1"
+          mkdir -p dist
+          cargo build --workspace --release
+          make -C apps/linux
+          cp target/release/libhimalia_core.so apps/linux/
+          apps/linux/himalia-linux --self-test
+          tar -czf "dist/Himalia-${VERSION}-Linux-x86_64.tar.gz" \
+            -C apps/linux himalia-linux libhimalia_core.so \
+            -C "${GITHUB_WORKSPACE}" README.md CHANGELOG.md website
+          DEB_ROOT="/tmp/himalia-deb"
+          mkdir -p "$DEB_ROOT/DEBIAN" "$DEB_ROOT/usr/bin" "$DEB_ROOT/usr/lib" "$DEB_ROOT/usr/share/himalia/website"
+          cp apps/linux/himalia-linux "$DEB_ROOT/usr/bin/himalia"
+          cp target/release/libhimalia_core.so "$DEB_ROOT/usr/lib/"
+          cp -r website/* "$DEB_ROOT/usr/share/himalia/website/"
+          printf "Package: himalia\nVersion: %s\nSection: mail\nPriority: optional\nArchitecture: amd64\nMaintainer: ZodiaCALs\nDescription: Himalia Calm Multi-Mailbox Manager\n" "$VERSION" > "$DEB_ROOT/DEBIAN/control"
+          dpkg-deb --build --root-owner-group "$DEB_ROOT" "dist/Himalia-${VERSION}-Linux-amd64.deb"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: dist/*
+
+  build-windows:
+    name: Build Windows x64 Pack & Setup
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - shell: pwsh
+        run: |
+          $version = "0.0.1"
+          New-Item -ItemType Directory -Force -Path dist/win-x64/website | Out-Null
+          cargo build --workspace --release
+          Copy-Item target/release/himalia_core.dll dist/win-x64/ -Force
+          Copy-Item website/* dist/win-x64/website/ -Recurse -Force
+          @'
+          @echo off
+          set "APPDIR=%~dp0"
+          set "URL=file:///%APPDIR:\=/%website/index.html"
+          if exist "%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe" (
+            start "" "%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe" --app="%URL%"
+            exit /b 0
+          )
+          start "" "%APPDIR%website\index.html"
+          '@ | Set-Content -Path dist/win-x64/Himalia.cmd -Encoding ASCII
+          Compress-Archive -Path dist/win-x64/* -DestinationPath "dist/Himalia-$version-Windows-x64.zip" -Force
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            choco install innosetup -y --no-progress
+            $env:Path += ";C:\Program Files (x86)\Inno Setup 6"
+          }
+          if (Get-Command iscc -ErrorAction SilentlyContinue) {
+            iscc apps/windows/installer.iss
+            Copy-Item apps/windows/Output/*.exe dist/ -Force
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: |
+            dist/*.zip
+            dist/*.exe
+
+  build-web:
+    name: Build Web PWA Pack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          VERSION="0.0.1"
+          mkdir -p dist
+          python3 tools/generate-icon.py --no-raster
+          (cd website && zip -r "../dist/Himalia-${VERSION}-Web.zip" .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-web
+          path: dist/*.zip
+
+  publish-release:
+    needs: [build-macos, build-linux, build-windows, build-web]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - run: |
+          cd dist
+          sha256sum * > SHA256SUMS.txt
+          python3 "${GITHUB_WORKSPACE}/tools/release/release_body.py" \
+            --notes "${GITHUB_WORKSPACE}/docs/releases/v0.0.1.md" \
+            --checksums SHA256SUMS.txt \
+            --output ../release-body.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.0.1
+          name: Himalia v0.0.1
+          body_path: release-body.md
+          files: dist/*

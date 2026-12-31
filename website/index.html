@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#2B3D6B" />
+  <title>Himalia v0.0.1 — Web App</title>
+  <link rel="manifest" href="./manifest.json" />
+  <style>
+    :root {
+      --h-hue: 238; --h-canvas: #F7F4EE; --h-cell: #FDFBF7; --h-cell-pressed: #EDE8DE; --h-elevated: #FFFEFA;
+      --h-ink-90: #1D1B18; --h-ink-70: rgba(29,27,24,0.72); --h-ink-50: rgba(29,27,24,0.56); --h-sep: rgba(29,27,24,0.12);
+      --h-accent: oklch(0.45 0.13 var(--h-hue)); --h-accent-soft: oklch(0.92 0.04 var(--h-hue));
+      --h-radius-card: 18px; --h-radius-row: 12px; --h-grain: 0.35; --h-text-scale: 1; --h-dur-scale: 1; --h-row-py: 11px; --h-blur: 18px;
+      --h-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; padding: 0; }
+    body { font-family: var(--h-font); background: var(--h-canvas); color: var(--h-ink-90); font-size: calc(14px * var(--h-text-scale)); transition: background-color 360ms cubic-bezier(.22,1,.36,1), color 280ms ease; overflow-x: hidden; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; background: none; border: none; }
+    #grain-layer, #aurora-layer { position: fixed; inset: 0; pointer-events: none; }
+    #grain-layer { z-index: 1; opacity: calc(var(--h-grain) * 0.22); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E"); mix-blend-mode: multiply; }
+    .theme-dark #grain-layer { mix-blend-mode: soft-light; opacity: calc(var(--h-grain) * 0.16); }
+    #aurora-layer { z-index: 0; opacity: 0; transition: opacity 500ms cubic-bezier(.22,1,.36,1); background: radial-gradient(60% 50% at 15% 15%, oklch(0.86 0.08 var(--h-hue) / 0.42), transparent 70%), radial-gradient(50% 45% at 85% 20%, oklch(0.90 0.06 calc(var(--h-hue) + 55) / 0.35), transparent 70%); }
+    .bg-aurora #aurora-layer { opacity: 1; }
+    .surface { background: var(--h-cell); border: 1px solid var(--h-sep); border-radius: var(--h-radius-card); transition: background-color 360ms cubic-bezier(.22,1,.36,1), border-color 280ms ease; }
+    .glass-on .surface { backdrop-filter: blur(var(--h-blur)) saturate(1.12); -webkit-backdrop-filter: blur(var(--h-blur)) saturate(1.12); }
+    .tactile { transition: transform 140ms cubic-bezier(.34,1.36,.64,1), background-color 160ms ease; }
+    .tactile:active { transform: scale(0.97); }
+    .pill-accent { background: var(--h-accent); color: #fff; border-radius: 999px; padding: 6px 14px; font-size: 12px; font-weight: 600; }
+    .pill-btn { background: var(--h-elevated); border: 1px solid var(--h-sep); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 500; }
+    .pill-btn:hover { background: var(--h-cell-pressed); }
+    #shell { position: relative; z-index: 10; min-height: 100vh; display: flex; flex-direction: column; gap: 12px; padding: 12px; }
+    header.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 14px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--h-accent-soft); color: var(--h-accent); }
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .search-box { background: var(--h-canvas); border: 1px solid var(--h-sep); border-radius: 999px; padding: 6px 12px; font-size: 12px; width: 210px; outline: none; }
+    #workspace { flex: 1; display: flex; gap: 12px; min-height: 0; }
+    aside#sidebar { width: 232px; padding: 12px; display: flex; flex-direction: column; gap: 12px; flex-shrink: 0; overflow-y: auto; }
+    #panes { flex: 1; display: flex; gap: 12px; min-width: 0; min-height: 0; }
+    #list-pane { width: 340px; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+    #reader-pane { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; position: relative; }
+    .eyebrow { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--h-ink-50); }
+    .nav-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: var(--h-radius-row); font-size: 12.5px; font-weight: 500; text-align: left; }
+    .nav-btn:hover { background: var(--h-cell-pressed); }
+    .nav-btn.active { background: var(--h-accent-soft); color: var(--h-accent); font-weight: 600; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+    .count-chip { font-size: 11px; font-family: ui-monospace, monospace; padding: 1px 7px; border-radius: 999px; background: var(--h-canvas); color: var(--h-ink-70); }
+    .msg-row { width: 100%; text-align: left; padding: var(--h-row-py) 12px; border-radius: var(--h-radius-row); display: flex; flex-direction: column; gap: 4px; }
+    .msg-row:hover { background: var(--h-cell-pressed); }
+    .msg-row.selected { background: var(--h-accent-soft); }
+    .scoped-light { background: #FFFFFF; color: #16181D; border-radius: 14px; border: 1px solid rgba(22,24,29,0.09); padding: 18px; }
+    #compose-drawer { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 25; background: var(--h-elevated); padding: 14px; box-shadow: 0 18px 40px rgba(0,0,0,0.18); display: flex; flex-direction: column; gap: 8px; transition: all 240ms cubic-bezier(.22,1,.36,1); }
+    #compose-drawer.closed { transform: translateY(24px) scale(0.98); opacity: 0; pointer-events: none; }
+    .field { width: 100%; background: var(--h-canvas); border: 1px solid var(--h-sep); border-radius: 10px; padding: 7px 10px; font-size: 12.5px; outline: none; }
+    #settings-view { max-width: 860px; width: 100%; margin: 0 auto; display: none; flex-direction: column; gap: 16px; padding-bottom: 40px; }
+    .hig-group { background: var(--h-cell); border: 1px solid var(--h-sep); border-radius: var(--h-radius-card); overflow: hidden; }
+    .hig-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; position: relative; flex-wrap: wrap; }
+    .hig-row + .hig-row::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; height: 1px; background: var(--h-sep); }
+    .seg { display: inline-flex; padding: 2px; border-radius: 999px; background: var(--h-canvas); border: 1px solid var(--h-sep); gap: 2px; }
+    .seg button { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; color: var(--h-ink-70); }
+    .seg button.active { background: var(--h-accent); color: #fff; }
+    .modal-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.36); backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 16px; }
+    .modal-backdrop.open { display: flex; }
+    .modal-card { width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; background: var(--h-elevated); padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+    .preset-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .preset-btn { padding: 7px 8px; border-radius: 10px; border: 1px solid var(--h-sep); font-size: 12px; text-align: left; display: flex; align-items: center; gap: 6px; }
+    .preset-btn.active { border-color: var(--h-accent); background: var(--h-accent-soft); color: var(--h-accent); font-weight: 600; }
+    #opening-overlay { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--h-canvas); transition: opacity 280ms ease, transform 300ms ease; }
+    #opening-overlay.hidden-out { opacity: 0; transform: translateY(-6px) scale(1.015); pointer-events: none; }
+    .op-mask-stroke { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 2; }
+    .op-play .op-tile { transform-origin: 16px 16px; animation: opTile 260ms cubic-bezier(.22,1,.36,1) 0ms both; }
+    .op-play .op-c1 { animation: opDraw 300ms cubic-bezier(.22,1,.36,1) 200ms both; }
+    .op-play .op-c2 { animation: opDraw 320ms cubic-bezier(.22,1,.36,1) 270ms both; }
+    .op-play .op-c3 { animation: opDraw 300ms cubic-bezier(.22,1,.36,1) 340ms both; }
+    .op-play .op-env { animation: opDraw 420ms cubic-bezier(.22,1,.36,1) 480ms both; }
+    .op-play .op-chev { animation: opDraw 360ms cubic-bezier(.22,1,.36,1) 640ms both; }
+    .op-play .op-orb { animation: opDraw 360ms cubic-bezier(.22,1,.36,1) 840ms both; }
+    .op-play .op-moon { transform-origin: 24.4px 8.1px; animation: opMoon 280ms cubic-bezier(.34,1.36,.64,1) 1100ms both; }
+    @keyframes opTile { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: scale(1); } }
+    @keyframes opDraw { from { stroke-dashoffset: 1.05; } to { stroke-dashoffset: 0; } }
+    @keyframes opMoon { from { opacity: 0; transform: scale(0.15) rotate(-18deg); } to { opacity: 1; transform: scale(1) rotate(0deg); } }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="aurora-layer"></div>
+  <div id="grain-layer"></div>
+  <div id="opening-overlay" role="presentation"><div id="opening-stage" style="display:flex;flex-direction:column;align-items:center;gap:14px;"></div></div>
+  <div id="shell">
+    <header class="surface topbar">
+      <div class="brand"><div id="brand-badge"></div><strong style="font-size:15px;">Himalia</strong><span class="badge">v0.0.1 Web</span></div>
+      <div class="top-actions">
+        <input id="search-input" class="search-box" type="search" placeholder="Search mail (/)" />
+        <button id="btn-add-account" class="tactile pill-btn" type="button">+ Mailbox</button>
+        <button id="btn-compose" class="tactile pill-accent" type="button">New message</button>
+        <button id="btn-settings" class="tactile pill-btn" type="button">Settings</button>
+      </div>
+    </header>
+    <main id="workspace">
+      <aside id="sidebar" class="surface"></aside>
+      <div id="panes">
+        <section id="list-pane" class="surface">
+          <div style="padding:12px 14px 10px;border-bottom:1px solid var(--h-sep);display:flex;align-items:flex-end;justify-content:space-between;">
+            <div><div id="list-eyebrow" class="eyebrow">INBOX</div><div id="list-title" style="font-size:18px;font-weight:700;margin-top:2px;">All inboxes</div></div>
+            <span id="list-count" class="count-chip">0</span>
+          </div>
+          <div id="message-list" style="flex:1;overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:4px;"></div>
+        </section>
+        <section id="reader-pane" class="surface">
+          <div style="padding:10px 14px;border-bottom:1px solid var(--h-sep);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span id="reader-pill" class="badge">Himalia</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button id="btn-reply" class="tactile pill-btn" type="button">Reply</button>
+              <button id="btn-star" class="tactile pill-btn" type="button">Star</button>
+              <button id="btn-archive" class="tactile pill-btn" type="button">Archive</button>
+              <button id="btn-trash" class="tactile pill-btn" style="color:#C9342B;" type="button">Trash</button>
+            </div>
+          </div>
+          <div id="reader-body" style="flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:14px;"></div>
+          <div id="compose-drawer" class="surface closed">
+            <div style="display:flex;align-items:center;justify-content:space-between;"><span class="eyebrow">SPLIT-COMPOSE</span><button id="compose-close" class="pill-btn" type="button">Close</button></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><select id="compose-from" class="field"></select><input id="compose-to" class="field" type="email" placeholder="To: recipient@example.com" /></div>
+            <input id="compose-subject" class="field" type="text" placeholder="Subject" />
+            <textarea id="compose-text" class="field" rows="3" placeholder="Write your message..."></textarea>
+            <div style="display:flex;justify-content:flex-end;"><button id="compose-send" class="tactile pill-accent" type="button">Send</button></div>
+          </div>
+        </section>
+      </div>
+    </main>
+    <section id="settings-view">
+      <div id="trying-bar" class="surface hidden" style="padding:12px 16px;position:sticky;top:10px;z-index:30;background:var(--h-elevated);display:flex;align-items:center;justify-content:space-between;">
+        <div><strong>Trying a new look.</strong><div style="font-size:12px;color:var(--h-ink-50);">Keep it, or Undo to go back.</div></div>
+        <div style="display:flex;gap:8px;"><button id="btn-undo-look" class="pill-btn" type="button">Undo</button><button id="btn-keep-look" class="pill-accent" type="button">Keep</button></div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;"><h1 style="margin:0;font-size:24px;">Settings</h1><button id="btn-done-settings" class="pill-accent" type="button">Done</button></div>
+      <div id="settings-groups" style="display:flex;flex-direction:column;gap:16px;"></div>
+    </section>
+  </div>
+  <div id="account-modal" class="modal-backdrop">
+    <div class="surface modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;"><strong>Add Mailbox (18 Presets)</strong><button id="modal-close" class="pill-btn" type="button">Close</button></div>
+      <div id="preset-grid" class="preset-grid"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <input id="acc-name" class="field" placeholder="Display Name" /><input id="acc-email" class="field" type="email" placeholder="Email" />
+        <input id="acc-imap" class="field" placeholder="IMAP" /><input id="acc-smtp" class="field" placeholder="SMTP" />
+      </div>
+      <div id="acc-preset-note" style="font-size:11.5px;color:var(--h-ink-50);"></div>
+      <div style="display:flex;justify-content:flex-end;"><button id="modal-save" class="pill-accent" type="button">Add Mailbox</button></div>
+    </div>
+  </div>
+  <script>
+    const BRUSH={c1:"M5.3 11.9 C5.4 11.1, 6.2 10.7, 7.1 10.8 C9.2 11.0, 11.1 11.0, 12.6 11.2 C13.1 11.3, 13.3 11.6, 13.1 11.9 C12.8 12.2, 11.2 12.4, 9.1 12.5 C7.2 12.6, 5.2 12.6, 5.3 11.9 Z",c2:"M6.8 15.8 C6.9 15.0, 7.7 14.7, 8.8 14.8 C10.8 15.0, 12.9 15.1, 14.3 15.4 C14.8 15.5, 14.9 15.8, 14.6 16.0 C14.1 16.3, 12.1 16.5, 9.9 16.5 C8.0 16.5, 6.7 16.5, 6.8 15.8 Z",c3:"M5.5 19.6 C5.7 18.9, 6.5 18.7, 7.5 18.8 C9.1 18.9, 10.7 19.0, 11.9 19.3 C12.3 19.4, 12.4 19.7, 12.1 19.9 C11.6 20.1, 9.9 20.2, 8.1 20.2 C6.4 20.2, 5.4 20.2, 5.5 19.6 Z",env:"M7.1 22.8 C7.7 23.6, 8.9 24.4, 11.0 24.5 L21.7 24.5 C23.7 24.5, 25.4 23.2, 25.6 21.1 L25.8 13.7 C25.8 12.8, 25.2 12.3, 24.6 12.5 C24.1 12.7, 23.9 13.3, 23.9 14.1 L23.7 20.8 C23.6 22.0, 22.7 22.7, 21.4 22.7 L11.1 22.7 C9.4 22.7, 8.3 22.3, 7.6 21.9 C7.0 21.7, 6.6 22.2, 7.1 22.8 Z",chev:"M13.2 11.5 C13.5 10.9, 14.3 10.8, 15.0 11.3 C16.3 12.3, 17.6 13.7, 18.6 15.1 C19.1 15.7, 19.1 16.4, 18.5 17.0 C17.3 18.3, 15.7 19.7, 14.2 20.7 C13.6 21.1, 13.0 20.8, 13.1 20.2 C13.2 19.7, 13.8 19.1, 14.5 18.5 C15.4 17.7, 16.3 16.8, 16.9 16.1 C16.2 15.2, 15.0 13.9, 13.8 12.8 C13.2 12.3, 13.0 11.9, 13.2 11.5 Z",wing:"M18.3 16.0 C18.3 15.5, 18.7 15.1, 19.4 14.8 C21.1 14.0, 22.8 13.1, 24.4 12.3 C25.0 12.0, 25.6 12.3, 25.6 12.9 C25.6 13.4, 25.1 13.8, 24.3 14.2 C22.7 15.0, 21.0 15.9, 19.5 16.6 C18.8 16.9, 18.3 16.6, 18.3 16.0 Z",orb:"M5.5 9.9 C7.9 7.6, 11.8 6.0, 16.1 5.8 C18.6 5.7, 20.7 6.1, 22.1 6.7 C22.5 6.9, 22.5 7.4, 22.0 7.6 C20.3 7.4, 18.2 7.2, 16.0 7.4 C12.2 7.7, 8.9 9.0, 6.7 10.7 C6.0 11.2, 5.1 10.4, 5.5 9.9 Z",moon:"M24.2 6.2 C25.4 6.1, 26.5 7.0, 26.4 8.2 C26.3 9.4, 25.1 10.2, 23.9 9.9 C22.8 9.6, 22.2 8.6, 22.4 7.5 C22.6 6.6, 23.3 6.2, 24.2 6.2 Z"};
+    function iconSvg(sz,anim,uid){const m=k=>anim?`mask="url(#op-${k}-${uid})"`:'';const masks=anim?`<mask id="op-c1-${uid}"><path class="op-mask-stroke op-c1" pathLength="1" stroke-width="4" d="M5.4 11.8 L13.1 11.7"/></mask><mask id="op-c2-${uid}"><path class="op-mask-stroke op-c2" pathLength="1" stroke-width="4" d="M6.8 15.8 L14.7 15.7"/></mask><mask id="op-c3-${uid}"><path class="op-mask-stroke op-c3" pathLength="1" stroke-width="4" d="M5.5 19.6 L12.2 19.6"/></mask><mask id="op-env-${uid}"><path class="op-mask-stroke op-env" pathLength="1" stroke-width="5" d="M7.2 22.4 Q11.0 23.8 21.5 23.6 Q24.6 23.5 24.8 20.8 L24.9 12.8"/></mask><mask id="op-chev-${uid}"><path class="op-mask-stroke op-chev" pathLength="1" stroke-width="5" d="M13.5 11.5 L18.2 16.0 L13.5 20.4 M18.5 15.9 L25.0 12.9"/></mask><mask id="op-orb-${uid}"><path class="op-mask-stroke op-orb" pathLength="1" stroke-width="4" d="M5.8 10.2 C9.5 7.2, 15.8 6.0, 22.2 7.1"/></mask>`:'';return `<svg viewBox="0 0 32 32" width="${sz}" height="${sz}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="tg-${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2B3D6B"/><stop offset="100%" stop-color="#495E96"/></linearGradient>${masks}</defs><g class="op-tile"><rect width="32" height="32" rx="8.6" fill="url(#tg-${uid})"/><g fill="#FAF7F0"><path d="${BRUSH.c1}" opacity="0.96" ${m('c1')}/><path d="${BRUSH.c2}" opacity="0.86" ${m('c2')}/><path d="${BRUSH.c3}" opacity="0.70" ${m('c3')}/><path d="${BRUSH.env}" opacity="0.95" ${m('env')}/><path d="${BRUSH.chev}" opacity="0.98" ${m('chev')}/><path d="${BRUSH.wing}" opacity="0.94" ${m('chev')}/><path d="${BRUSH.orb}" opacity="0.88" ${m('orb')}/><path class="op-moon" d="${BRUSH.moon}" opacity="0.98"/></g></g></svg>`;}
+    const PRESETS=[{id:'outlook',name:'Outlook',imap:'outlook.office365.com:993',smtp:'smtp.office365.com:587',hue:235,badge:'#2563EB',note:'XOAUTH2'},{id:'gmail',name:'Gmail',imap:'imap.gmail.com:993',smtp:'smtp.gmail.com:465',hue:24,badge:'#D94B38',note:'XOAUTH2'},{id:'163',name:'163 Mail',imap:'imap.163.com:993',smtp:'smtp.163.com:465',hue:158,badge:'#1E825A',note:'RFC 2971 IMAP ID'},{id:'126',name:'126 Mail',imap:'imap.126.com:993',smtp:'smtp.126.com:465',hue:196,badge:'#0E7490',note:'RFC 2971 IMAP ID'},{id:'qq',name:'QQ Mail',imap:'imap.qq.com:993',smtp:'smtp.qq.com:465',hue:48,badge:'#B47B14',note:'QQ Auth Code'},{id:'yeah',name:'yeah.net',imap:'imap.yeah.net:993',smtp:'smtp.yeah.net:465',hue:142,badge:'#15803D',note:'RFC 2971 IMAP ID'},{id:'foxmail',name:'Foxmail',imap:'imap.qq.com:993',smtp:'smtp.qq.com:465',hue:210,badge:'#1D4ED8',note:'QQ Backend'},{id:'icloud',name:'iCloud',imap:'imap.mail.me.com:993',smtp:'smtp.mail.me.com:587',hue:216,badge:'#3B82F6',note:'App Password'},{id:'yahoo',name:'Yahoo',imap:'imap.mail.yahoo.com:993',smtp:'smtp.mail.yahoo.com:465',hue:292,badge:'#7E22CE',note:'App Password'},{id:'fastmail',name:'Fastmail',imap:'imap.fastmail.com:993',smtp:'smtp.fastmail.com:465',hue:224,badge:'#1E40AF',note:'RFC 6154'},{id:'proton',name:'Proton Bridge',imap:'127.0.0.1:1143',smtp:'127.0.0.1:1025',hue:274,badge:'#6D28D9',note:'Local Bridge'},{id:'zoho',name:'Zoho',imap:'imap.zoho.com:993',smtp:'smtp.zoho.com:465',hue:204,badge:'#0284C7',note:'App Password'},{id:'gmx',name:'GMX',imap:'imap.gmx.com:993',smtp:'mail.gmx.com:587',hue:230,badge:'#1E3A8A',note:'STARTTLS'},{id:'aol',name:'AOL',imap:'imap.aol.com:993',smtp:'smtp.aol.com:465',hue:256,badge:'#4338CA',note:'App Password'},{id:'yandex',name:'Yandex',imap:'imap.yandex.com:993',smtp:'smtp.yandex.com:465',hue:32,badge:'#DC2626',note:'XOAUTH2'},{id:'aliyun',name:'Aliyun',imap:'imap.aliyun.com:993',smtp:'smtp.aliyun.com:465',hue:30,badge:'#EA580C',note:'App Password'},{id:'feishu',name:'Lark / Feishu',imap:'imap.feishu.cn:993',smtp:'smtp.feishu.cn:465',hue:190,badge:'#0D9488',note:'Client Password'},{id:'custom',name:'Custom',imap:'mail.example.com:993',smtp:'smtp.example.com:465',hue:238,badge:'#475569',note:'Custom IMAP/SMTP'}];
+    let savedSettings={appearance:'light',background_style:'paper',accent_mode:'adaptive',accent_hue:238,nav_layout:'sidebar',opening_animation:true,reduce_motion:false,undo_send_secs:10};
+    let settings={...savedSettings};
+    let accounts=[{id:'all',name:'All inboxes',email:'Unified',hue:238,badge:'#3B5491'},{id:'outlook',name:'Outlook',email:'alex@outlook.com',hue:235,badge:'#2563EB'},{id:'gmail',name:'Gmail',email:'alex@gmail.com',hue:24,badge:'#D94B38'},{id:'163',name:'163 Mail',email:'alex@163.com',hue:158,badge:'#1E825A'},{id:'126',name:'126 Mail',email:'alex@126.com',hue:196,badge:'#0E7490'},{id:'qq',name:'QQ Mail',email:'10086@qq.com',hue:48,badge:'#B47B14'}];
+    let messages=[{id:'m1',account:'outlook',folder:'inbox',sender:'Design Review',from:'design@contoso.com',subject:'Q4 roadmap & Fluent surface alignment',time:'10:42',unread:true,starred:true,snippet:'Revised Mica elevation notes.',html:'<h3 style="margin:0 0 8px">Q4 roadmap & Fluent surface alignment</h3><p>Calm Paper & Mica surfaces verified.</p>'},{id:'m2',account:'gmail',folder:'inbox',sender:'GitHub Releases',from:'noreply@github.com',subject:'ZodiaCALs/Himalia v0.0.1',time:'09:18',unread:true,starred:false,snippet:'Cross-platform release pipeline ready.',html:'<h3 style="margin:0 0 8px">Himalia v0.0.1</h3><p>XOAUTH2 sync and FTS5 indexing ready.</p>'},{id:'m3',account:'163',folder:'inbox',sender:'网易云账单中心',from:'billing@163.com',subject:'月度发票与对账单 — GB18030',time:'Yesterday',unread:false,starred:false,snippet:'RFC 2971 IMAP ID 握手正常。',html:'<h3 style="margin:0 0 8px">月度发票通知</h3><p>Scoped Light Island 保持排版清晰。</p>'}];
+    let activeAccount='all',activeFolder='inbox',selectedMsgId='m1',searchQuery='',inSettings=false,selectedPreset=PRESETS[0],opTimer=null;
+    const BG={paper:{light:['#F7F4EE','#FDFBF7','#EDE8DE','#FFFEFA','#1D1B18',1],dark:['#151413','#1E1D1B','#2B2926','#252320','#F4F1EA',0.7]},pure:{light:['#F2F2F7','#FFFFFF','#E5E5EA','#FFFFFF','#000000',0],dark:['#000000','#1C1C1E','#2C2C2E','#242426','#FFFFFF',0]},mica:{light:['#F3F3F5','#FBFBFD','#E8E9EE','#FFFFFF','#181A20',0],dark:['#18191C','#212226','#2D2F35','#27292E','#F3F4F6',0]},aurora:{light:['#F2F5FA','rgba(255,255,255,0.78)','rgba(255,255,255,0.92)','rgba(255,255,255,0.9)','#121820',0],dark:['#141922','rgba(28,34,44,0.78)','rgba(38,46,60,0.88)','rgba(34,40,52,0.92)','#F5F7FA',0]}};
+    function applyTheme(){const d=settings.appearance==='dark',p=(BG[settings.background_style]||BG.paper)[d?'dark':'light'],h=settings.accent_mode==='fixed'?settings.accent_hue:(accounts.find(a=>a.id===activeAccount)?.hue||238),r=document.documentElement;document.body.classList.toggle('theme-dark',d);document.body.classList.toggle('bg-aurora',settings.background_style==='aurora');r.style.setProperty('--h-hue',h);r.style.setProperty('--h-canvas',p[0]);r.style.setProperty('--h-cell',p[1]);r.style.setProperty('--h-cell-pressed',p[2]);r.style.setProperty('--h-elevated',p[3]);r.style.setProperty('--h-ink-90',p[4]);r.style.setProperty('--h-grain',String(p[5]*0.35));r.style.setProperty('--h-accent',d?`oklch(0.75 0.13 ${h})`:`oklch(0.45 0.13 ${h})`);r.style.setProperty('--h-accent-soft',d?`oklch(0.30 0.06 ${h} / 0.55)`:`oklch(0.92 0.04 ${h})`);document.getElementById('trying-bar').classList.toggle('hidden',JSON.stringify(settings)===JSON.stringify(savedSettings));}
+    function renderNav(){document.getElementById('sidebar').innerHTML='<div class="eyebrow">FOLDERS</div>'+['inbox','sent','archive','trash'].map(f=>`<button data-folder="${f}" class="nav-btn ${activeFolder===f?'active':''}" type="button">${f[0].toUpperCase()+f.slice(1)}</button>`).join('')+'<div class="eyebrow" style="margin-top:8px;">MAILBOXES</div>'+accounts.map(a=>`<button data-acc="${a.id}" class="nav-btn ${activeAccount===a.id?'active':''}" type="button"><span style="display:flex;align-items:center;gap:8px;"><span class="dot" style="background:${a.badge}"></span>${a.name}</span></button>`).join('');document.querySelectorAll('[data-acc]').forEach(b=>b.onclick=()=>{activeAccount=b.dataset.acc;applyTheme();renderNav();renderList();renderReader();});document.querySelectorAll('[data-folder]').forEach(b=>b.onclick=()=>{activeFolder=b.dataset.folder;renderNav();renderList();renderReader();});}
+    function renderList(){const list=messages.filter(m=>(activeAccount==='all'||m.account===activeAccount)&&m.folder===activeFolder&&(!searchQuery||(m.subject+m.sender).toLowerCase().includes(searchQuery.toLowerCase())));document.getElementById('list-count').textContent=String(list.length);document.getElementById('message-list').innerHTML=list.length?list.map(m=>`<button data-msg="${m.id}" class="msg-row ${m.id===selectedMsgId?'selected':''}" type="button"><div style="display:flex;justify-content:space-between;"><strong>${m.sender}</strong><span style="font-size:11px;color:var(--h-ink-50)">${m.time}</span></div><div style="font-size:12.5px;">${m.subject}</div></button>`).join(''):'<div style="padding:24px;text-align:center;color:var(--h-ink-50);">Empty</div>';document.querySelectorAll('[data-msg]').forEach(b=>b.onclick=()=>{selectedMsgId=b.dataset.msg;renderList();renderReader();});}
+    function renderReader(){const m=messages.find(x=>x.id===selectedMsgId);document.getElementById('reader-body').innerHTML=m?`<h2 style="margin:0">${m.subject}</h2><div style="font-size:12px;color:var(--h-ink-50);">From ${m.sender} &lt;${m.from}&gt;</div><div class="scoped-light">${m.html}</div>`:'<div style="color:var(--h-ink-50)">Select a message.</div>';}
+    function renderSettings(){const seg=(k,opts)=>`<div class="seg">${opts.map(([v,l])=>`<button data-set="${k}" data-val="${v}" class="${settings[k]===v?'active':''}" type="button">${l}</button>`).join('')}</div>`;document.getElementById('settings-groups').innerHTML=`<div class="hig-group"><div class="hig-row"><strong>Theme</strong>${seg('appearance',[['light','Light'],['dark','Dark']])}</div><div class="hig-row"><strong>Background</strong>${seg('background_style',[['paper','Paper'],['pure','Pure'],['mica','Mica'],['aurora','Soft Aurora']])}</div><div class="hig-row"><strong>Opening Animation</strong><button id="replay-open" class="pill-btn" type="button">Replay</button></div></div>`;document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{settings[b.dataset.set]=b.dataset.val;applyTheme();renderSettings();});document.getElementById('replay-open').onclick=playOpening;}
+    function dismissOpening(){clearTimeout(opTimer);document.getElementById('opening-overlay').classList.add('hidden-out');}
+    function playOpening(){const ov=document.getElementById('opening-overlay'),st=document.getElementById('opening-stage');clearTimeout(opTimer);ov.classList.remove('hidden-out');st.className='op-play';st.innerHTML=iconSvg(112,true,String(Date.now()))+'<div style="font-size:20px;font-weight:700;">Himalia</div>';opTimer=setTimeout(dismissOpening,1550);}
+    document.getElementById('opening-overlay').onclick=dismissOpening;
+    document.getElementById('btn-settings').onclick=()=>{inSettings=!inSettings;document.getElementById('workspace').style.display=inSettings?'none':'flex';document.getElementById('settings-view').style.display=inSettings?'flex':'none';if(inSettings)renderSettings();};
+    document.getElementById('btn-done-settings').onclick=()=>{inSettings=false;document.getElementById('workspace').style.display='flex';document.getElementById('settings-view').style.display='none';};
+    document.getElementById('btn-keep-look').onclick=()=>{savedSettings={...settings};applyTheme();};
+    document.getElementById('btn-undo-look').onclick=()=>{settings={...savedSettings};applyTheme();renderSettings();};
+    document.getElementById('btn-compose').onclick=()=>{document.getElementById('compose-from').innerHTML=accounts.filter(a=>a.id!=='all').map(a=>`<option value="${a.id}">${a.name}</option>`).join('');document.getElementById('compose-drawer').classList.remove('closed');};
+    document.getElementById('compose-close').onclick=()=>document.getElementById('compose-drawer').classList.add('closed');
+    document.getElementById('compose-send').onclick=()=>{messages.unshift({id:'s-'+Date.now(),account:document.getElementById('compose-from').value,folder:'sent',sender:'To: '+(document.getElementById('compose-to').value||'recipient'),from:document.getElementById('compose-to').value,subject:document.getElementById('compose-subject').value||'(No subject)',time:'Now',unread:false,starred:false,snippet:'',html:`<p>${document.getElementById('compose-text').value}</p>`});document.getElementById('compose-drawer').classList.add('closed');renderList();};
+    document.getElementById('btn-add-account').onclick=()=>{document.getElementById('preset-grid').innerHTML=PRESETS.map(p=>`<button data-pr="${p.id}" class="preset-btn ${p.id===selectedPreset.id?'active':''}" type="button"><span class="dot" style="background:${p.badge}"></span>${p.name}</button>`).join('');document.getElementById('acc-name').value=selectedPreset.name;document.getElementById('acc-imap').value=selectedPreset.imap;document.getElementById('acc-smtp').value=selectedPreset.smtp;document.getElementById('acc-preset-note').textContent=selectedPreset.note;document.querySelectorAll('[data-pr]').forEach(b=>b.onclick=()=>{selectedPreset=PRESETS.find(x=>x.id===b.dataset.pr);document.getElementById('btn-add-account').click();});document.getElementById('account-modal').classList.add('open');};
+    document.getElementById('modal-close').onclick=()=>document.getElementById('account-modal').classList.remove('open');
+    document.getElementById('modal-save').onclick=()=>{accounts.push({id:selectedPreset.id+'-'+Date.now(),name:document.getElementById('acc-name').value||selectedPreset.name,email:document.getElementById('acc-email').value||'user@'+selectedPreset.id+'.com',hue:selectedPreset.hue,badge:selectedPreset.badge});document.getElementById('account-modal').classList.remove('open');renderNav();};
+    document.getElementById('search-input').oninput=e=>{searchQuery=e.target.value;renderList();};
+    document.getElementById('brand-badge').innerHTML=iconSvg(28,false,'hdr');
+    applyTheme();renderNav();renderList();renderReader();playOpening();
+  </script>
+</body>
+</html>
